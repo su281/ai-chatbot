@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Chatbot with Themes</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #667eea, #764ba2);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      transition: background 0.5s, color 0.5s;
+    }
+    body.dark {
+      background: #121212;
+      color: white;
+    }
+    .chat-container {
+      width: 400px;
+      height: 550px;
+      background: white;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0px 8px 20px rgba(0,0,0,0.3);
+      transition: background 0.5s, color 0.5s;
+    }
+    body.dark .chat-container {
+      background: #1e1e1e;
+      color: white;
+    }
+    .chat-header {
+      background: #4CAF50;
+      color: white;
+      padding: 15px;
+      font-size: 18px;
+      text-align: center;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .toggle-btn, .theme-select {
+      background: #fff;
+      color: #4CAF50;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 12px;
+      margin-left: 5px;
+    }
+    #chat-box {
+      flex: 1;
+      padding: 15px;
+      overflow-y: auto;
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+    }
+    .message {
+      max-width: 80%;
+      margin: 5px 0;
+      padding: 10px;
+      border-radius: 8px;
+      position: relative;
+    }
+    .user-message {
+      background: #DCF8C6;
+      align-self: flex-end;
+    }
+    .bot-message {
+      background: #ECECEC;
+      align-self: flex-start;
+    }
+    body.dark .user-message {
+      background: #2e7d32;
+      color: white;
+    }
+    body.dark .bot-message {
+      background: #333;
+      color: white;
+    }
+    .timestamp {
+      font-size: 10px;
+      color: gray;
+      margin-top: 3px;
+      text-align: right;
+    }
+    .chat-input {
+      display: flex;
+      border-top: 1px solid #ddd;
+    }
+    #user-input {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      outline: none;
+      font-size: 14px;
+    }
+    #send-btn, #mic-btn {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 0 20px;
+      cursor: pointer;
+    }
+    #send-btn:hover, #mic-btn:hover {
+      background: #45a049;
+    }
+
+    /* 🎨 THEMES */
+    body.blue {
+      background: linear-gradient(to right, #2193b0, #6dd5ed);
+    }
+    body.green {
+      background: linear-gradient(to right, #56ab2f, #a8e063);
+    }
+    body.cyberpunk {
+      background: linear-gradient(to right, #ff00cc, #333399);
+      color: #fff;
+    }
+    body.cyberpunk .chat-container {
+      background: #1a1a2e;
+      color: #fff;
+    }
+    body.cyberpunk .chat-header {
+      background: #ff00cc;
+    }
+    body.cyberpunk .user-message {
+      background: #0f3460;
+      color: #fff;
+    }
+    body.cyberpunk .bot-message {
+      background: #16213e;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="chat-container">
+    <div class="chat-header">
+      🤖 AI Chatbot
+      <div>
+        <button class="toggle-btn" onclick="toggleDarkMode()">🌙 Mode</button>
+        <select class="theme-select" onchange="changeTheme(this.value)">
+          <option value="">Default</option>
+          <option value="blue">Blue</option>
+          <option value="green">Green</option>
+          <option value="cyberpunk">Cyberpunk</option>
+        </select>
+      </div>
+    </div>
+    <div id="chat-box"></div>
+    <div class="chat-input">
+      <input type="text" id="user-input" placeholder="Type a message...">
+      <button id="mic-btn">🎤</button>
+      <button id="send-btn">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const chatBox = document.getElementById("chat-box");
+    const userInput = document.getElementById("user-input");
+    const sendBtn = document.getElementById("send-btn");
+    const micBtn = document.getElementById("mic-btn");
+
+    sendBtn.addEventListener("click", sendMessage);
+    userInput.addEventListener("keypress", function(e) {
+      if (e.key === "Enter") sendMessage();
+    });
+
+    micBtn.addEventListener("click", () => {
+      if ('webkitSpeechRecognition' in window) {
+        let recognition = new webkitSpeechRecognition();
+        recognition.lang = "en-US";
+        recognition.start();
+        recognition.onresult = function(event) {
+          let transcript = event.results[0][0].transcript;
+          userInput.value = transcript;
+          sendMessage();
+        };
+      } else {
+        alert("Your browser does not support Speech Recognition.");
+      }
+    });
+
+    window.onload = () => {
+      let history = JSON.parse(localStorage.getItem("chatHistory")) || [];
+      history.forEach(msg => {
+        addMessage(msg.type, msg.text, msg.time, false);
+      });
+      chatBox.scrollTop = chatBox.scrollHeight;
+      if (history.length === 0) {
+        addMessage("bot-message", "Hello! I'm your AI assistant. How can I help you today?");
+      }
+    };
+
+    function sendMessage() {
+      let input = userInput.value.trim();
+      if (input === "") return;
+      addMessage("user-message", input);
+      userInput.value = "";
+
+      let response = generateResponse(input);
+      addMessage("bot-message", response);
+
+      speak(response);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function addMessage(type, text, time = null, save = true) {
+      let div = document.createElement("div");
+      div.className = "message " + type;
+      div.innerHTML = `<div>${text}</div>
+                       <div class="timestamp">${time || getTime()}</div>`;
+      chatBox.appendChild(div);
+      if (save) saveToHistory(type, text, getTime());
+    }
+
+    function generateResponse(input) {
+      input = input.toLowerCase();
+      if (input.includes("hello") || input.includes("hi")) {
+        return "Hello! How are you doing today?";
+      } else if (input.includes("bye")) {
+        return "Goodbye! Have a nice day.";
+      } else if (input.includes("name")) {
+        return "My name is AI Chatbot.";
+      } else if (input.includes("help")) {
+        return "I can answer your questions. Just ask me!";
+      } else {
+        return "I'm not sure about that, but I'm learning every day.";
+      }
+    }
+
+    function speak(text) {
+      if ('speechSynthesis' in window) {
+        let speech = new SpeechSynthesisUtterance(text);
+        speech.lang = "en-US";
+        speech.rate = 1;
+        speech.pitch = 1;
+        window.speechSynthesis.speak(speech);
+      }
+    }
+
+    function toggleDarkMode() {
+      document.body.classList.toggle("dark");
+    }
+
+    function saveToHistory(type, text, time) {
+      let history = JSON.parse(localStorage.getItem("chatHistory")) || [];
+      history.push({ type, text, time });
+      localStorage.setItem("chatHistory", JSON.stringify(history));
+    }
+
+    function getTime() {
+      let now = new Date();
+      return now.getHours().toString().padStart(2,"0") + ":" +
+             now.getMinutes().toString().padStart(2,"0");
+    }
+
+    // 🎨 Change Theme
+    function changeTheme(theme) {
+      document.body.className = theme;
+    }
+  </script>
+
+</body>
+</html>
